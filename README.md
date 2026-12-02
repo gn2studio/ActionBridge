@@ -4,7 +4,13 @@ ActionBridge는 .NET 애플리케이션에서 요청을 담당 핸들러에 전�
 
 ## 빠른 시작
 
-ASP.NET Core 빈 웹 프로젝트(`dotnet new web`)에 이 저장소의 C# 소스 파일 4개를 추가하고, `Program.cs`를 다음과 같이 작성합니다.
+.NET 10 이상을 대상으로 하는 ASP.NET Core 빈 웹 프로젝트(`dotnet new web`)의 폴더에서 패키지를 설치합니다.
+
+```bat
+dotnet add package GN2.ActionBridge
+```
+
+`Program.cs`를 다음과 같이 작성합니다.
 
 ```csharp
 using ActionBridge;

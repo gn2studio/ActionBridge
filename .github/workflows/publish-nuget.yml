@@ -1,0 +1,57 @@
+name: NuGet 수동 배포
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: publish-nuget
+  cancel-in-progress: false
+
+env:
+  NUGET_PROJECT: ActionBridge/ActionBridge.csproj
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: 소스 체크아웃
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: .NET SDK 준비
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 릴리스 패키지 생성
+        run: dotnet pack "$env:NUGET_PROJECT" --configuration Release --output "$env:RUNNER_TEMP/nuget"
+
+      - name: 게시할 패키지 확인
+        id: package
+        shell: pwsh
+        run: |
+          $packages = @(Get-ChildItem "$env:RUNNER_TEMP/nuget" -File -Filter '*.nupkg' |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' })
+          if ($packages.Count -ne 1) {
+            throw "기본 .nupkg 파일을 하나만 예상했지만 $($packages.Count)개를 찾았습니다."
+          }
+          Write-Host "게시할 파일: $($packages[0].Name)"
+          "path=$($packages[0].FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: NuGet 단기 게시 키 발급
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: nuget.org에 게시
+        env:
+          NUGET_PACKAGE: ${{ steps.package.outputs.path }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "$env:NUGET_PACKAGE" --api-key "$env:NUGET_API_KEY" --source "https://api.nuget.org/v3/index.json"
